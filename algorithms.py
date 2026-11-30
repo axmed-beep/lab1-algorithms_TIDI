@@ -1,8 +1,8 @@
-"""Four algorithms for finding a common element in two sorted integer arrays."""
+"""Четыре алгоритма поиска общего элемента в двух отсортированных массивах целых чисел."""
 
 
 def two_pointers(a, b):
-    """Two pointers. Time: O(M + N), extra space: O(1)."""
+    """Два указателя. Время: O(M + N), дополнительная память: O(1)."""
     i = j = 0
     while i < len(a) and j < len(b):
         if a[i] == b[j]:
@@ -15,7 +15,7 @@ def two_pointers(a, b):
 
 
 def binary_search(arr, value):
-    """Return True if value is in sorted arr. Time: O(log N), space: O(1)."""
+    """Возвращает True, если элемент найден. Время: O(log N), память: O(1)."""
     left, right = 0, len(arr) - 1
     while left <= right:
         mid = (left + right) // 2
@@ -29,7 +29,7 @@ def binary_search(arr, value):
 
 
 def binary_search_intersection(a, b):
-    """Binary-search every item of the shorter array in the longer one."""
+    """Бинарный поиск каждого элемента меньшего массива в большем."""
     if len(a) > len(b):
         a, b = b, a
     for value in a:
@@ -39,9 +39,11 @@ def binary_search_intersection(a, b):
 
 
 def exponential_lower_bound(arr, value, start):
-    """Find the first index >= value, searching exponentially from start.
+    """Поиск индекса первого элемента, не меньшего value,
+    экспоненциальным поиском от позиции start.
 
-    The returned index is in [start, len(arr)]. The array must be sorted.
+    Возвращаемый индекс находится в диапазоне [start, len(arr)].
+    Массив должен быть отсортирован.
     """
     n = len(arr)
     if start >= n:
@@ -49,13 +51,13 @@ def exponential_lower_bound(arr, value, start):
     if arr[start] >= value:
         return start
 
-    # arr[start] < value. Find an upper bound by doubling the offset.
+    # arr[start] < value. Находим верхнюю границу, удваивая шаг.
     bound = 1
     while start + bound < n and arr[start + bound] < value:
         bound *= 2
 
     left = start + bound // 2 + 1
-    right = min(start + bound + 1, n)  # exclusive
+    right = min(start + bound + 1, n)  # Правая граница не включается
     while left < right:
         mid = (left + right) // 2
         if arr[mid] < value:
@@ -66,10 +68,10 @@ def exponential_lower_bound(arr, value, start):
 
 
 def exponential_search_intersection(a, b):
-    """Galloping/exponential search with a forward-only cursor.
+    """Экспоненциальный поиск с указателем, движущимся только вперёд.
 
-    For M <= N, the total search work is O(M log(2N/M)) in the worst case;
-    extra space is O(1).
+    При M <= N сложность в худшем случае составляет O(M log(2N/M)).
+    Дополнительная память: O(1).
     """
     if len(a) > len(b):
         a, b = b, a
@@ -83,7 +85,9 @@ def exponential_search_intersection(a, b):
 
 
 def lower_bound(arr, value, left, right):
-    """Return first index i in [left, right) with arr[i] >= value."""
+    """Возвращает индекс первого элемента, не меньшего value,
+    в диапазоне [left, right), или right, если такого элемента нет.
+    """
     while left < right:
         mid = (left + right) // 2
         if arr[mid] < value:
@@ -94,9 +98,10 @@ def lower_bound(arr, value, left, right):
 
 
 def divide_and_conquer_intersection(a, b):
-    """Divide-and-conquer / double binary search.
+    """Метод разделяй и властвуй / двойной бинарный поиск.
 
-    Time: O(M log(2N/M)) for M <= N; recursion stack: O(log M).
+    Время: O(M log(2N/M)) при M <= N.
+    Память стека рекурсии: O(log M).
     """
     if len(a) > len(b):
         a, b = b, a
@@ -112,15 +117,15 @@ def divide_and_conquer_intersection(a, b):
         if b_pos < b_right and b[b_pos] == value:
             return True
 
-        # All values in a[a_left:a_mid] are < value; all values in
-        # a[a_mid+1:a_right] are > value. Their possible b-ranges split at b_pos.
+        # Элементы левой части не больше value,
+        # а элементы правой части не меньше value.
+        # Разделяем диапазон второго массива по позиции b_pos.
         return (
             solve(a_left, a_mid, b_left, b_pos)
             or solve(a_mid + 1, a_right, b_pos, b_right)
         )
 
     return solve(0, len(a), 0, len(b))
-
 
 ALGORITHMS = {
     "Два указателя": two_pointers,
