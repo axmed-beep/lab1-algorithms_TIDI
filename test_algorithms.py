@@ -1,4 +1,4 @@
-"""Correctness tests for all four algorithms. Run: python test_algorithms.py"""
+"""Тесты на правильность для всех четырех алгоритмов. Запуск: python test_algorithms.py"""
 import itertools
 import random
 
@@ -33,7 +33,7 @@ def run_tests():
     print(f"Примеры пройдены: {checks} проверок")
 
     print("ПРОВЕРКА ПОЛНЫМ ПЕРЕБОРОМ")
-    # All sorted arrays without duplicates over a small domain, including empty.
+    # Все отсортированные массивы без дубликатов в небольшом домене, включая пустые.
     arrays = []
     domain = range(-2, 3)
     for size in range(5):
