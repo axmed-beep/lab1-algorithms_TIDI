@@ -1,135 +1,99 @@
-"""Четыре алгоритма поиска общего элемента в двух отсортированных массивах целых чисел."""
+"""Есть ли общее целое число в двух неубывающих массивах?"""
 
 
 def two_pointers(a, b):
-    """Два указателя. Время: O(M + N), дополнительная память: O(1)."""
+    """Сдвигаем указатель на меньший элемент."""
+    m, n = len(a), len(b)
     i = j = 0
-    while i < len(a) and j < len(b):
-        if a[i] == b[j]:
+    while i < m and j < n:
+        x, y = a[i], b[j]
+        if x == y:
             return True
-        if a[i] < b[j]:
+        if x < y:
             i += 1
         else:
             j += 1
     return False
 
 
-def binary_search(arr, value):
-    """Возвращает True, если элемент найден. Время: O(log N), память: O(1)."""
-    left, right = 0, len(arr) - 1
-    while left <= right:
+def lower_bound(arr, value, left, right):
+    """Первый индекс с arr[i] >= value в [left, right) или исходный right."""
+    while left < right:
         mid = (left + right) // 2
-        if arr[mid] == value:
-            return True
         if arr[mid] < value:
             left = mid + 1
         else:
-            right = mid - 1
-    return False
+            right = mid
+    return left
 
 
 def binary_search_intersection(a, b):
-    """Бинарный поиск каждого элемента меньшего массива в большем."""
+    """Каждый раз ищем во всём длинном массиве."""
     if len(a) > len(b):
         a, b = b, a
+    n = len(b)
     for value in a:
-        if binary_search(b, value):
+        pos = lower_bound(b, value, 0, n)
+        if pos < n and b[pos] == value:
             return True
     return False
 
 
 def exponential_lower_bound(arr, value, start):
-    """Поиск индекса первого элемента, не меньшего value,
-    экспоненциальным поиском от позиции start.
-
-    Возвращаемый индекс находится в диапазоне [start, len(arr)].
-    Массив должен быть отсортирован.
-    """
+    """Ищем левую границу от start, удваивая смещение от этой позиции."""
     n = len(arr)
-    if start >= n:
-        return n
-    if arr[start] >= value:
+    if start == n or arr[start] >= value:
         return start
+    step = 1
+    while start + step < n and arr[start + step] < value:
+        step *= 2
 
-    # arr[start] < value. Находим верхнюю границу, удваивая шаг.
-    bound = 1
-    while start + bound < n and arr[start + bound] < value:
-        bound *= 2
-
-    left = start + bound // 2 + 1
-    right = min(start + bound + 1, n)  # Правая граница не включается
-    while left < right:
-        mid = (left + right) // 2
-        if arr[mid] < value:
-            left = mid + 1
-        else:
-            right = mid
-    return left
+    # Предыдущая проба точно меньше value. Текущая уже может быть ответом.
+    left = start + step // 2 + 1
+    right = min(start + step, n)
+    return lower_bound(arr, value, left, right)
 
 
 def exponential_search_intersection(a, b):
-    """Экспоненциальный поиск с указателем, движущимся только вперёд.
-
-    При M <= N сложность в худшем случае составляет O(M log(2N/M)).
-    Дополнительная память: O(1).
-    """
+    """Левее cursor все значения меньше текущего и будущих запросов."""
     if len(a) > len(b):
         a, b = b, a
-
+    n = len(b)
     cursor = 0
     for value in a:
         cursor = exponential_lower_bound(b, value, cursor)
-        if cursor < len(b) and b[cursor] == value:
+        if cursor == n:
+            return False
+        if b[cursor] == value:
             return True
     return False
 
 
-def lower_bound(arr, value, left, right):
-    """Возвращает индекс первого элемента, не меньшего value,
-    в диапазоне [left, right), или right, если такого элемента нет.
-    """
-    while left < right:
-        mid = (left + right) // 2
-        if arr[mid] < value:
-            left = mid + 1
-        else:
-            right = mid
-    return left
+def _divide(a, b, lo, hi, left, right):
+    """Сравниваем диапазоны [lo, hi) и [left, right) без копирования."""
+    if lo >= hi or left >= right:
+        return False
+    mid = (lo + hi) // 2
+    value = a[mid]
+    pos = lower_bound(b, value, left, right)
+    if pos < right and b[pos] == value:
+        return True
+
+    # Совпадения с value нет. В b слева строго меньшие, справа строго большие.
+    return (_divide(a, b, lo, mid, left, pos)
+            or _divide(a, b, mid + 1, hi, pos, right))
 
 
 def divide_and_conquer_intersection(a, b):
-    """Метод разделяй и властвуй / двойной бинарный поиск.
-
-    Время: O(M log(2N/M)) при M <= N.
-    Память стека рекурсии: O(log M).
-    """
+    """Делим короткий массив пополам, длинный — по месту вставки."""
     if len(a) > len(b):
         a, b = b, a
+    return _divide(a, b, 0, len(a), 0, len(b))
 
-    def solve(a_left, a_right, b_left, b_right):
-        if a_left >= a_right or b_left >= b_right:
-            return False
-
-        a_mid = (a_left + a_right) // 2
-        value = a[a_mid]
-        b_pos = lower_bound(b, value, b_left, b_right)
-
-        if b_pos < b_right and b[b_pos] == value:
-            return True
-
-        # Элементы левой части не больше value,
-        # а элементы правой части не меньше value.
-        # Разделяем диапазон второго массива по позиции b_pos.
-        return (
-            solve(a_left, a_mid, b_left, b_pos)
-            or solve(a_mid + 1, a_right, b_pos, b_right)
-        )
-
-    return solve(0, len(a), 0, len(b))
 
 ALGORITHMS = {
-    "Два указателя": two_pointers,
-    "Бинарный поиск": binary_search_intersection,
-    "Экспоненциальный поиск": exponential_search_intersection,
-    "Двойной бинарный": divide_and_conquer_intersection,
+    "pointers": two_pointers,
+    "binary": binary_search_intersection,
+    "exponential": exponential_search_intersection,
+    "double": divide_and_conquer_intersection,
 }

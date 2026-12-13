@@ -1,0 +1,24 @@
+{
+  "python": "3.13.15 (v3.13.15:4061bc4c35f, Aug  5 2026, 09:08:51) [Clang 21.0.0 (clang-2100.1.1.101)]",
+  "implementation": "CPython",
+  "system": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "cpu": "Apple M5 (10 cores, 16 GiB RAM)",
+  "timer": {
+    "implementation": "mach_absolute_time()",
+    "monotonic": true,
+    "adjustable": false,
+    "resolution": 4.166666666666666e-08
+  },
+  "seed": 20261213,
+  "rounds": 12,
+  "target_ns": 2000000,
+  "cases": 303,
+  "source_sha256": {
+    "algorithms.py": "86c36cb0cdad60572b82a5cb148f6cb482006c60728dfde03db5c319318aec82",
+    "datasets.py": "f0dce21f8ecd95ec1ff8a3f224ac69007e164501161adc8b2cc442042736ce21",
+    "benchmark.py": "5c42079864592668c700e446540dc18c830d858160cb7611eac48d06e6180e22"
+  },
+  "started_utc": "2026-12-13T15:06:02.235981+00:00",
+  "finished_utc": "2026-12-13T15:06:51.740952+00:00"
+}

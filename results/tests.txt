@@ -1,0 +1,16 @@
+test_exponential_lower_bound (test_algorithms.BoundaryTests.test_exponential_lower_bound) ... ok
+test_long_jumps (test_algorithms.BoundaryTests.test_long_jumps) ... ok
+test_lower_bound (test_algorithms.BoundaryTests.test_lower_bound) ... ok
+test_inputs (test_algorithms.ExperimentTests.test_inputs) ... ok
+test_schedule (test_algorithms.ExperimentTests.test_schedule) ... ok
+test_edges (test_algorithms.IntersectionTests.test_edges) ... ok
+test_examples (test_algorithms.IntersectionTests.test_examples) ... ok
+test_exhaustive (test_algorithms.IntersectionTests.test_exhaustive) ... ok
+test_random (test_algorithms.IntersectionTests.test_random) ... ok
+test_registry (test_algorithms.IntersectionTests.test_registry) ... ok
+test_unequal_sizes (test_algorithms.IntersectionTests.test_unequal_sizes) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 2.590s
+
+OK

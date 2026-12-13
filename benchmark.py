@@ -1,101 +1,110 @@
-"""Сравнение времени работы всех алгоритмов."""
-import statistics
+"""Измерение вне генерации данных. По умолчанию пишет в отдельный каталог run/."""
+import argparse
+import csv
+import gc
+import hashlib
+import json
+import platform
+import sys
 import time
-import pandas as pd
+from datetime import datetime, timezone
+from pathlib import Path
+from random import Random
 
 from algorithms import ALGORITHMS
+from datasets import SEED, HITS, cases, make_arrays
 
-SIZES = [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600]
-REPEATS = 7
-NUMBER = 30
-
-
-def make_arrays(m, n, scenario):
-    if scenario == "Нет общих элементов":
-        a = list(range(0, 2 * m, 2))
-        b = list(range(1, 2 * n + 1, 2))
-
-    elif scenario == "Общий элемент в начале":
-        a = list(range(0, 2 * m, 2))
-        b = list(range(0, 2 * n, 2))
-
-    elif scenario == "Общий элемент в конце короткого":
-        a = list(range(0, 2 * m, 2))
-        b = list(range(1, 2 * n + 1, 2))
-        b = sorted(b[:-1] + [a[-1]])
-
-    elif scenario == "Равномерное распределение без совпадений":
-        # Распределяем элементы по всему диапазону
-        a = [2 * (i * n // m) for i in range(1, m + 1)]
-        b = list(range(1, 2 * n + 1, 2))
-
-    elif scenario == "Равномерное распределение с совпадением в конце":
-        a = [2 * (i * n // m) for i in range(1, m + 1)]
-        b = list(range(1, 2 * n + 1, 2))
-
-        # Последний элемент становится общим
-        b[-1] = a[-1]
-
-    else:
-        raise ValueError(f"Неизвестный сценарий: {scenario}")
-
-    return a, b
+ROUNDS = 12
+TARGET_NS = 2_000_000
+KEYS = ["scenario", "m", "n", "draw"]
+COLUMNS = KEYS + ["round", "order", "algorithm", "calls", "elapsed_ns", "expected"]
 
 
-def benchmark():
-    rows = []
-    scenarios = [
-        "Нет общих элементов",
-        "Общий элемент в начале",
-        "Общий элемент в конце короткого",
-        "Равномерное распределение без совпадений",
-        "Равномерное распределение с совпадением в конце",
-    ]
+def measure(search, a, b, count):
+    """Только цикл вызовов. Постоянная цена двух чтений таймера на пакет."""
+    batch = range(count)
+    start = time.perf_counter_ns()
+    for _ in batch:
+        search(a, b)
+    return time.perf_counter_ns() - start
 
-    for ratio in [1, 4, 10, 100]:
-        for n in SIZES:
-            m = max(1, n // ratio)
 
-            for scenario in scenarios:
-                a, b = make_arrays(m, n, scenario)
-                expected = not set(a).isdisjoint(b)
+def calibrate(search, a, b):
+    """Увеличиваем пробный пакет до 0,5 мс и оцениваем число вызовов на 2 мс."""
+    count = 1
+    elapsed = measure(search, a, b, count)
+    while elapsed < TARGET_NS // 4:
+        count *= 4
+        elapsed = measure(search, a, b, count)
+    return max(1, round(count * TARGET_NS / elapsed))
 
-                print(f"M={len(a)}, N={len(b)}, сценарий: {scenario}")
 
-                for name, algorithm in ALGORITHMS.items():
-                    # Проверяем правильность работы алгоритма
-                    assert algorithm(a, b) is expected
+def schedule(rng):
+    # За четыре раунда каждый метод один раз занимает каждое место.
+    names = list(ALGORITHMS)
+    for _ in range(ROUNDS // len(names)):
+        rng.shuffle(names)
+        for k in range(len(names)):
+            yield names[k:] + names[:k]
 
-                    samples = []
 
-                    for _ in range(REPEATS):
-                        start = time.perf_counter()
+def run_case(key, rng, writer):
+    a, b = make_arrays(*key)
+    expected = not set(a).isdisjoint(b)
+    if expected != (key[0] in HITS):
+        raise ValueError(f"Ошибка генерации {key}")
+    counts = {}
+    for name, search in ALGORITHMS.items():
+        if search(a, b) is not expected:
+            raise ValueError(f"Неверный ответ {name}, {key}")
+        counts[name] = calibrate(search, a, b)
 
-                        for _ in range(NUMBER):
-                            algorithm(a, b)
+    for r, order in enumerate(schedule(rng), 1):
+        for slot, name in enumerate(order, 1):
+            count = counts[name]
+            elapsed = measure(ALGORITHMS[name], a, b, count)
+            writer.writerow((*key, r, slot, name, count, elapsed, int(expected)))
 
-                        samples.append(
-                            (time.perf_counter() - start) / NUMBER
-                        )
 
-                    median_time = statistics.median(samples)
+def source_hashes():
+    base = Path(__file__).parent
+    return {f: hashlib.sha256((base / f).read_bytes()).hexdigest()
+            for f in ("algorithms.py", "datasets.py", "benchmark.py")}
 
-                    rows.append({
-                        "M": len(a),
-                        "N": len(b),
-                        "Scenario": scenario,
-                        "Algorithm": name,
-                        "Time_seconds": median_time,
-                    })
 
-                    print(f"  {name}: {median_time:.8g} с")
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=Path("run"))
+    parser.add_argument("--cpu", default=platform.processor() or "unknown")
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    inputs = list(cases())
+    rng = Random(SEED)
+    rng.shuffle(inputs)
+    info = dict(python=sys.version, implementation=platform.python_implementation(),
+                system=platform.platform(), machine=platform.machine(), cpu=args.cpu,
+                timer=vars(time.get_clock_info("perf_counter")), seed=SEED,
+                rounds=ROUNDS, target_ns=TARGET_NS, cases=len(inputs),
+                source_sha256=source_hashes(), started_utc=datetime.now(timezone.utc).isoformat())
 
-    data = pd.DataFrame(rows)
-    data.to_csv("lab1_raw_data.csv", index=False)
-    print("\nСырые данные сохранены в lab1_raw_data.csv")
-
-    return data
+    # Режим x защищает предыдущие результаты от перезаписи.
+    with (args.out / "raw.csv").open("x", encoding="utf-8", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(COLUMNS)
+        was_enabled = gc.isenabled()
+        gc.disable()
+        try:
+            for i, key in enumerate(inputs, 1):
+                run_case(key, rng, writer)
+                if i % 25 == 0:
+                    print(f"{i}/{len(inputs)}", flush=True)
+        finally:
+            if was_enabled:
+                gc.enable()
+    info["finished_utc"] = datetime.now(timezone.utc).isoformat()
+    (args.out / "environment.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    print(f"Готово. Входов {len(inputs)}, пакетов {len(inputs)*ROUNDS*len(ALGORITHMS)}")
 
 
 if __name__ == "__main__":
-    benchmark()
+    main()
